@@ -1,0 +1,165 @@
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+#include <WiFi.h>
+#include <ThingSpeak.h>
+
+// WiFi
+const char* ssid = "Afjal_WiFi";
+const char* password = "afjalkhan2002";
+
+// ThingSpeak
+unsigned long channelID = 3353612;   // 🔁 apna channel ID daalo
+const char* apiKey = "D9FWSZJQXZE2NQ7U"; // 🔁 apni API key daalo
+
+WiFiClient client;
+
+#define IR1 33
+#define IR2 19
+#define IR3 16
+#define IR4 25
+
+int R1=32, Y1=23, G1=13;
+int R2=18, Y2=5,  G2=17;
+int R3=4,  Y3=15, G3=2;
+int R4=26, Y4=27, G4=14;
+
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+
+void setup() {
+  Serial.begin(115200);
+
+  pinMode(IR1, INPUT);
+  pinMode(IR2, INPUT);
+  pinMode(IR3, INPUT);
+  pinMode(IR4, INPUT);
+
+  pinMode(R1, OUTPUT); pinMode(Y1, OUTPUT); pinMode(G1, OUTPUT);
+  pinMode(R2, OUTPUT); pinMode(Y2, OUTPUT); pinMode(G2, OUTPUT);
+  pinMode(R3, OUTPUT); pinMode(Y3, OUTPUT); pinMode(G3, OUTPUT);
+  pinMode(R4, OUTPUT); pinMode(Y4, OUTPUT); pinMode(G4, OUTPUT);
+
+  Wire.begin(22, 21);
+  lcd.init();
+  lcd.backlight();
+
+  // WiFi connect
+  WiFi.begin(ssid, password);
+  lcd.setCursor(0,0);
+  lcd.print("Connecting WiFi");
+
+  while(WiFi.status() != WL_CONNECTED){
+    delay(500);
+  }
+
+  lcd.clear();
+  lcd.print("WiFi Connected");
+
+  ThingSpeak.begin(client);
+}
+
+void allOff() {
+  digitalWrite(R1, LOW); digitalWrite(Y1, LOW); digitalWrite(G1, LOW);
+  digitalWrite(R2, LOW); digitalWrite(Y2, LOW); digitalWrite(G2, LOW);
+  digitalWrite(R3, LOW); digitalWrite(Y3, LOW); digitalWrite(G3, LOW);
+  digitalWrite(R4, LOW); digitalWrite(Y4, LOW); digitalWrite(G4, LOW);
+}
+
+// 🔥 Send data to ThingSpeak
+void sendData() {
+  ThingSpeak.setField(1, digitalRead(IR1));
+  ThingSpeak.setField(2, digitalRead(IR2));
+  ThingSpeak.setField(3, digitalRead(IR3));
+  ThingSpeak.setField(4, digitalRead(IR4));
+
+  ThingSpeak.writeFields(channelID, apiKey);
+}
+
+// 🔥 Countdown
+void countdown(int road) {
+  for(int i=5; i>=0; i--) {
+    lcd.clear();
+    lcd.setCursor(0,0);
+    lcd.print("Road ");
+    lcd.print(road);
+    lcd.print(" GREEN");
+
+    lcd.setCursor(0,1);
+    lcd.print("Time: ");
+    lcd.print(i);
+    lcd.print(" sec");
+
+    sendData();   // 🔥 IoT data send
+    delay(1000);
+  }
+}
+
+// 🟡 Yellow
+void yellowPhase(int road) {
+  lcd.clear();
+  lcd.setCursor(0,0);
+  lcd.print("Road ");
+  lcd.print(road);
+  lcd.print(" YELLOW");
+
+  lcd.setCursor(0,1);
+  lcd.print("Wait...");
+
+  sendData();   // IoT update
+  delay(2000);
+}
+
+void loop() {
+
+  allOff();
+  digitalWrite(R1, HIGH);
+  digitalWrite(R2, HIGH);
+  digitalWrite(R3, HIGH);
+  digitalWrite(R4, HIGH);
+
+  lcd.setCursor(0,0);
+  lcd.print("Waiting...     ");
+
+  sendData();  // send idle data
+
+  if(digitalRead(IR1)==0){
+    allOff();
+    digitalWrite(G1, HIGH);
+    countdown(1);
+
+    allOff();
+    digitalWrite(Y1, HIGH);
+    yellowPhase(1);
+  }
+
+  else if(digitalRead(IR2)==0){
+    allOff();
+    digitalWrite(G2, HIGH);
+    countdown(2);
+
+    allOff();
+    digitalWrite(Y2, HIGH);
+    yellowPhase(2);
+  }
+
+  else if(digitalRead(IR3)==0){
+    allOff();
+    digitalWrite(G3, HIGH);
+    countdown(3);
+
+    allOff();
+    digitalWrite(Y3, HIGH);
+    yellowPhase(3);
+  }
+
+  else if(digitalRead(IR4)==0){
+    allOff();
+    digitalWrite(G4, HIGH);
+    countdown(4);
+
+    allOff();
+    digitalWrite(Y4, HIGH);
+    yellowPhase(4);
+  }
+
+  delay(15000); // ⚠️ ThingSpeak rule
+} final code
